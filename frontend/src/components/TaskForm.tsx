@@ -14,9 +14,44 @@ export function TaskForm({ token, onCreated, onUnauthorized }: Props) {
   const [priority, setPriority] = useState<Priority>('medium');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reason, setReason] = useState<string | null>(null);
 
-  // ===== Jurnal Tugas 2: tambahkan state loading, error, reason =====
-  // ===== dan fungsi handleSuggest() di sini.                    =====
+  async function handleSuggest() {
+    if (title.trim().length < 3) {
+      setError('Isi judul minimal 3 karakter');
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    setReason(null);
+
+    try {
+      const res = await fetch(`${API_URL}/ai/suggest-priority`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ title, description }),
+      });
+
+      if (!res.ok) {
+        setError('Saran AI sedang tidak tersedia');
+        return;
+      }
+
+      const data = await res.json();
+      setPriority(data.priority);
+      setReason(data.reason);
+    } catch {
+      setError('Saran AI sedang tidak tersedia');
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -43,6 +78,8 @@ export function TaskForm({ token, onCreated, onUnauthorized }: Props) {
       setTitle('');
       setDescription('');
       setPriority('medium');
+      setReason(null);
+      setError(null);
     } catch {
       setSaveError('Backend tidak dapat dihubungi');
     } finally {
@@ -59,10 +96,17 @@ export function TaskForm({ token, onCreated, onUnauthorized }: Props) {
       </label>
       <label>
         Deskripsi
-        <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+        <textarea
+          rows={3}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
       </label>
 
-      {/* ===== Jurnal Tugas 2: tombol "Saran Prioritas AI" dan pesan error di sini ===== */}
+      <button type="button" onClick={handleSuggest} disabled={loading}>
+        {loading ? 'Meminta saran...' : 'Saran Prioritas AI'}
+      </button>
+      {error && <p className="error">{error}</p>}
 
       <label>
         Prioritas
@@ -72,8 +116,7 @@ export function TaskForm({ token, onCreated, onUnauthorized }: Props) {
           <option value="high">high</option>
         </select>
       </label>
-
-      {/* ===== Jurnal Tugas 2 (TODO 7): tampilkan "Saran AI (bisa Anda ubah)" di sini ===== */}
+      {reason && <p>Saran AI (bisa Anda ubah): {reason}</p>}
 
       {saveError && <p className="error">{saveError}</p>}
       <button type="submit" disabled={saving}>
