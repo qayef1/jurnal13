@@ -11,3 +11,5 @@ dist/
 # logs & OS
 *.log
 .DS_Store
+
+/src/generated/prisma

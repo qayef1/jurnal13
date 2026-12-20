@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { API_URL } from '../api';
+import { API_URL } from '../lib/api';
 
 interface Props {
   onLogin: (token: string, username: string) => void;

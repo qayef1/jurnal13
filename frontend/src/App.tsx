@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { API_URL, clearSession, loadSession, saveSession } from './api';
+import { API_URL, clearSession, loadSession, saveSession } from './lib/api';
 import { LoginForm } from './components/LoginForm';
 import { TaskForm } from './components/TaskForm';
 import { TaskList } from './components/TaskList';

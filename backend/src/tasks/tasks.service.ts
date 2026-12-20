@@ -1,37 +1,42 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Prisma, Task } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
 import { CreateTaskDto } from './dto/create-task.dto';
-import { Task } from './task.entity';
 
 @Injectable()
 export class TasksService {
-  constructor(@InjectRepository(Task) private readonly tasks: Repository<Task>) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   findAll(userId: number): Promise<Task[]> {
-    return this.tasks.find({ where: { userId }, order: { id: 'ASC' } });
+    return this.prisma.task.findMany({ where: { userId }, orderBy: { id: 'asc' } });
   }
 
   create(userId: number, dto: CreateTaskDto): Promise<Task> {
-    return this.tasks.save(
-      this.tasks.create({
+    return this.prisma.task.create({
+      data: {
         userId,
         title: dto.title.trim(),
         description: dto.description?.trim() ?? '',
         priority: dto.priority,
-      }),
-    );
+      },
+    });
   }
 
   async toggle(userId: number, id: number): Promise<Task> {
-    const task = await this.tasks.findOneBy({ id, userId });
+    const task = await this.prisma.task.findFirst({ where: { id, userId } });
     if (!task) throw new NotFoundException('Task tidak ditemukan');
-    task.done = !task.done;
-    return this.tasks.save(task);
+    try {
+      return await this.prisma.task.update({ where: { id, userId }, data: { done: !task.done } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new NotFoundException('Task tidak ditemukan');
+      }
+      throw error;
+    }
   }
 
   async remove(userId: number, id: number): Promise<void> {
-    const result = await this.tasks.delete({ id, userId });
-    if (!result.affected) throw new NotFoundException('Task tidak ditemukan');
+    const result = await this.prisma.task.deleteMany({ where: { id, userId } });
+    if (!result.count) throw new NotFoundException('Task tidak ditemukan');
   }
 }

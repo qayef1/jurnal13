@@ -6,10 +6,10 @@ Isi starter:
 
 | Folder | Isi |
 |---|---|
-| `backend/` | NestJS + PostgreSQL (TypeORM): login JWT, CRUD task, `ValidationPipe` global, CORS, `ConfigModule`, dan kerangka `AiModule` (`AiService`, `AiController` dengan `JwtAuthGuard`) |
+| `backend/` | NestJS + PostgreSQL (Prisma): login JWT, CRUD task, `ValidationPipe` global, CORS, `ConfigModule`, dan kerangka `AiModule` (`AiService`, `AiController` dengan `JwtAuthGuard`) |
 | `frontend/` | React + Vite: halaman login, form tambah task, daftar task |
 
-Data disimpan di **PostgreSQL**. Tabel `users` dan `tasks` dibuat otomatis saat backend pertama kali dijalankan. Akun demo juga dibuat otomatis: **`demo` / `demo123`**.
+Data disimpan di **PostgreSQL**. Tabel `users` dan `tasks` dibuat melalui migrasi Prisma. Akun demo **`demo` / `demo123`** dibuat otomatis hanya di luar production.
 
 ## Kebutuhan
 
@@ -23,13 +23,13 @@ Data disimpan di **PostgreSQL**. Tabel `users` dan `tasks` dibuat otomatis saat 
 
 **0. Buat database** (cukup sekali)
 
-Buat database kosong bernama `task_manager`. Pilih salah satu cara:
+Buat database kosong bernama `task_manager_prisma`. Database `task_manager` yang lama tidak perlu diubah. Pilih salah satu cara:
 
-- **pgAdmin**: klik kanan **Databases** → **Create** → **Database...**, isi nama `task_manager`, lalu **Save**.
+- **pgAdmin**: klik kanan **Databases** → **Create** → **Database...**, isi nama `task_manager_prisma`, lalu **Save**.
 - **SQL Shell (psql)** dari Start Menu: tekan Enter untuk server, database, port, dan username bawaan, masukkan password user `postgres` saat diminta, lalu jalankan:
 
 ```sql
-CREATE DATABASE task_manager;
+CREATE DATABASE task_manager_prisma;
 ```
 
 Tabelnya tidak perlu dibuat manual.
@@ -45,16 +45,18 @@ cp .env.example .env      # Windows PowerShell: copy .env.example .env
 Buka `backend/.env`, lalu isi:
 
 - `JWT_SECRET`: teks acak bebas.
-- `DB_PASSWORD`: password user `postgres` di komputer Anda. Ubah juga `DB_USERNAME`, `DB_PORT`, atau `DB_NAME` jika berbeda.
+- `DATABASE_URL` dan `DIRECT_URL`: URL PostgreSQL untuk database `task_manager_prisma`. Masukkan username dan password PostgreSQL; encode karakter khusus dalam username atau password sebagai URL encoding. Untuk koneksi lokal langsung, kedua URL dapat sama.
 - `AI_API_KEY`, `AI_API_URL`, `AI_MODEL`: nilai dari TP (bagian Persiapan).
 
-Setelah itu jalankan:
+Terapkan migrasi dan generate Prisma Client, lalu jalankan:
 
 ```bash
+npx prisma migrate dev
+npx prisma generate
 npm run start:dev
 ```
 
-Backend berjalan di `http://localhost:3000` jika terminal menampilkan `Backend berjalan di http://localhost:3000`. Jika muncul `Unable to connect to the database`, lihat bagian **Jika backend gagal terhubung ke database** di bawah.
+Backend berjalan di `http://localhost:3001` secara default. Jika koneksi database gagal, lihat bagian **Jika backend gagal terhubung ke database** di bawah.
 
 **2. Frontend** (terminal kedua)
 
@@ -111,17 +113,17 @@ Token dikirim lewat header `Authorization: Bearer <access_token>`.
 
 ## Jika backend gagal terhubung ke database
 
-Terminal akan menampilkan `Unable to connect to the database. Retrying...` diikuti pesan error. Hentikan backend dengan `Ctrl+C`, perbaiki sesuai pesan, lalu jalankan lagi.
+Terminal akan menampilkan error koneksi Prisma. Perbaiki konfigurasi sesuai pesan, lalu jalankan lagi.
 
 | Pesan error | Penyebab dan solusi |
 |---|---|
-| `password authentication failed for user "postgres"` | `DB_PASSWORD` salah. Isi dengan password user `postgres` di komputer lab. |
-| `database "task_manager" does not exist` | Database belum dibuat. Lakukan langkah 0. |
-| `ECONNREFUSED` | PostgreSQL tidak berjalan atau `DB_PORT` salah. Cek service `postgresql-x64-...` di aplikasi **Services** Windows, dan pastikan port sesuai (bawaan `5432`). |
+| Autentikasi gagal | Periksa username dan password dalam `DATABASE_URL` dan `DIRECT_URL`. |
+| Database tidak ditemukan | Buat `task_manager_prisma` seperti pada langkah 0. |
+| Server tidak dapat dihubungi | PostgreSQL tidak berjalan atau host/port pada URL salah. Cek service `postgresql-x64-...` di aplikasi **Services** Windows, dan pastikan port sesuai (bawaan `5432`). |
 
 ## Penting
 
 - File `.env` **tidak boleh di-commit**. File ini sudah tercantum di `.gitignore`; periksa dengan `git status` sebelum push.
-- Opsi `synchronize: true` di `app.module.ts` membuat tabel otomatis mengikuti entity. Opsi ini praktis untuk praktikum, tetapi **jangan dipakai di aplikasi produksi** (gunakan migration).
+- Simpan `backend/prisma/migrations/` dalam Git. Di production, terapkan migrasi dengan `npx prisma migrate deploy` sebelum menjalankan backend.
 - Setiap kali `.env` diubah, restart backend (hentikan dengan `Ctrl+C`, lalu jalankan `npm run start:dev` lagi).
-- Jika frontend tidak bisa menghubungi backend karena backend tidak berjalan di port 3000, salin `frontend/.env.example` menjadi `frontend/.env` lalu sesuaikan `VITE_API_URL`.
+- Jika backend menggunakan alamat selain `http://localhost:3001`, salin `frontend/.env.example` menjadi `frontend/.env` lalu sesuaikan `VITE_API_URL`. Sesuaikan `PORT` dan `CORS_ORIGIN` di backend bila diperlukan.
